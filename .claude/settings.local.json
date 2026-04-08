@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npx create-next-app@14 . --typescript --tailwind --app --src-dir --import-alias \"@/*\" --no-eslint --yes)",
+      "Bash(npx create-next-app@14 . --typescript --tailwind --app --src-dir --import-alias \"@/*\" --no-eslint --yes --name crm-engage)",
+      "Read(//Users/amandanicaula/**)",
+      "Bash(npx create-next-app@14 crm-engage --typescript --tailwind --app --src-dir --import-alias \"@/*\" --no-eslint --yes)",
+      "Bash(cp -r /Users/amandanicaula/crm-engage/. \"/Users/amandanicaula/CRM ENGAGE/\")",
+      "Bash(rm -rf /Users/amandanicaula/crm-engage)",
+      "Bash(npm install:*)",
+      "Bash(nvm install:*)",
+      "Bash(nvm use:*)"
+    ]
+  }
+}
