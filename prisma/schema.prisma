@@ -1,0 +1,364 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ============================================================
+// ENUMS
+// ============================================================
+
+enum Plan {
+  FREE
+  BASIC
+  PREMIUM
+}
+
+enum Role {
+  SUPER_ADMIN
+  CLINIC_ADMIN
+  DOCTOR
+  ATTENDANT
+}
+
+enum ConversationStatus {
+  OPEN
+  PENDING
+  RESOLVED
+  ARCHIVED
+}
+
+enum Direction {
+  INBOUND
+  OUTBOUND
+}
+
+enum MessageType {
+  TEXT
+  IMAGE
+  AUDIO
+  VIDEO
+  DOCUMENT
+  STICKER
+  LOCATION
+}
+
+enum MessageStatus {
+  PENDING
+  SENT
+  DELIVERED
+  READ
+  FAILED
+}
+
+enum AppointmentStatus {
+  SCHEDULED
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+  NO_SHOW
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+  PREFER_NOT_TO_SAY
+}
+
+// ============================================================
+// CLINIC (Tenant)
+// ============================================================
+
+model Clinic {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  logoUrl   String?
+  phone     String?
+  email     String?
+  plan      Plan     @default(FREE)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users           User[]
+  patients        Patient[]
+  appointments    Appointment[]
+  contacts        Contact[]
+  conversations   Conversation[]
+  funnelStages    FunnelStage[]
+  labels          Label[]
+  evolutionConfig EvolutionConfig?
+  aiConfig        AIConfig?
+  auditLogs       AuditLog[]
+}
+
+// ============================================================
+// USER
+// ============================================================
+
+model User {
+  id           String   @id @default(cuid())
+  clinicId     String?
+  name         String
+  email        String
+  passwordHash String
+  role         Role     @default(ATTENDANT)
+  avatarUrl    String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  clinic                Clinic?         @relation(fields: [clinicId], references: [id])
+  assignedConversations Conversation[]  @relation("AssignedConversations")
+  messages              Message[]
+  authoredRecords       MedicalRecord[]
+  doctorAppointments    Appointment[]   @relation("DoctorAppointments")
+  auditLogs             AuditLog[]
+
+  @@unique([email, clinicId])
+}
+
+// ============================================================
+// EVOLUTION API CONFIG
+// ============================================================
+
+model EvolutionConfig {
+  id           String   @id @default(cuid())
+  clinicId     String   @unique
+  instanceName String
+  instanceKey  String
+  webhookUrl   String?
+  isConnected  Boolean  @default(false)
+  qrCode       String?
+  phoneNumber  String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  clinic Clinic @relation(fields: [clinicId], references: [id])
+}
+
+// ============================================================
+// CONTACT (WhatsApp Contact)
+// ============================================================
+
+model Contact {
+  id         String   @id @default(cuid())
+  clinicId   String
+  whatsappId String
+  name       String?
+  phone      String
+  avatarUrl  String?
+  notes      String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  clinic        Clinic         @relation(fields: [clinicId], references: [id])
+  conversations Conversation[]
+  labels        ContactLabel[]
+  patient       Patient?
+
+  @@unique([clinicId, whatsappId])
+}
+
+// ============================================================
+// LABEL
+// ============================================================
+
+model Label {
+  id        String   @id @default(cuid())
+  clinicId  String
+  name      String
+  color     String   @default("#6366f1")
+  createdAt DateTime @default(now())
+
+  clinic   Clinic         @relation(fields: [clinicId], references: [id])
+  contacts ContactLabel[]
+
+  @@unique([clinicId, name])
+}
+
+model ContactLabel {
+  contactId  String
+  labelId    String
+  assignedAt DateTime @default(now())
+
+  contact Contact @relation(fields: [contactId], references: [id])
+  label   Label   @relation(fields: [labelId], references: [id])
+
+  @@id([contactId, labelId])
+}
+
+// ============================================================
+// FUNNEL STAGE
+// ============================================================
+
+model FunnelStage {
+  id        String   @id @default(cuid())
+  clinicId  String
+  name      String
+  color     String   @default("#6366f1")
+  position  Int
+  createdAt DateTime @default(now())
+
+  clinic        Clinic         @relation(fields: [clinicId], references: [id])
+  conversations Conversation[]
+}
+
+// ============================================================
+// CONVERSATION
+// ============================================================
+
+model Conversation {
+  id             String             @id @default(cuid())
+  clinicId       String
+  contactId      String
+  assignedUserId String?
+  status         ConversationStatus @default(OPEN)
+  funnelStageId  String?
+  lastMessageAt  DateTime?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  clinic       Clinic       @relation(fields: [clinicId], references: [id])
+  contact      Contact      @relation(fields: [contactId], references: [id])
+  assignedUser User?        @relation("AssignedConversations", fields: [assignedUserId], references: [id])
+  funnelStage  FunnelStage? @relation(fields: [funnelStageId], references: [id])
+  messages     Message[]
+
+  @@unique([clinicId, contactId])
+}
+
+// ============================================================
+// MESSAGE
+// ============================================================
+
+model Message {
+  id                String        @id @default(cuid())
+  conversationId    String
+  clinicId          String
+  senderUserId      String?
+  whatsappMessageId String?       @unique
+  direction         Direction
+  type              MessageType   @default(TEXT)
+  content           String?
+  mediaUrl          String?
+  mimeType          String?
+  isAiGenerated     Boolean       @default(false)
+  status            MessageStatus @default(SENT)
+  timestamp         DateTime
+  createdAt         DateTime      @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id])
+  senderUser   User?        @relation(fields: [senderUserId], references: [id])
+}
+
+// ============================================================
+// PATIENT
+// ============================================================
+
+model Patient {
+  id          String    @id @default(cuid())
+  clinicId    String
+  contactId   String?   @unique
+  name        String
+  cpf         String?
+  dateOfBirth DateTime?
+  gender      Gender?
+  phone       String?
+  email       String?
+  address     Json?
+  bloodType   String?
+  allergies   String[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  clinic       Clinic          @relation(fields: [clinicId], references: [id])
+  contact      Contact?        @relation(fields: [contactId], references: [id])
+  records      MedicalRecord[]
+  appointments Appointment[]
+
+  @@unique([clinicId, cpf])
+}
+
+// ============================================================
+// MEDICAL RECORD (Prontuário)
+// ============================================================
+
+model MedicalRecord {
+  id          String   @id @default(cuid())
+  patientId   String
+  clinicId    String
+  authorId    String
+  title       String
+  content     String
+  attachments String[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  patient Patient @relation(fields: [patientId], references: [id])
+  author  User    @relation(fields: [authorId], references: [id])
+}
+
+// ============================================================
+// APPOINTMENT (Agenda)
+// ============================================================
+
+model Appointment {
+  id             String            @id @default(cuid())
+  clinicId       String
+  patientId      String?
+  doctorId       String?
+  title          String
+  description    String?
+  startAt        DateTime
+  endAt          DateTime
+  status         AppointmentStatus @default(SCHEDULED)
+  color          String?
+  notifyWhatsApp Boolean           @default(false)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  clinic  Clinic   @relation(fields: [clinicId], references: [id])
+  patient Patient? @relation(fields: [patientId], references: [id])
+  doctor  User?    @relation("DoctorAppointments", fields: [doctorId], references: [id])
+}
+
+// ============================================================
+// AI CONFIG
+// ============================================================
+
+model AIConfig {
+  id           String   @id @default(cuid())
+  clinicId     String   @unique
+  systemPrompt String   @default("Você é um assistente da clínica. Responda de forma cordial e profissional.")
+  isEnabled    Boolean  @default(true)
+  model        String   @default("claude-sonnet-4-6")
+  maxTokens    Int      @default(1024)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  clinic Clinic @relation(fields: [clinicId], references: [id])
+}
+
+// ============================================================
+// AUDIT LOG
+// ============================================================
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  clinicId  String?
+  userId    String?
+  action    String
+  entity    String
+  entityId  String?
+  metadata  Json?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  clinic Clinic? @relation(fields: [clinicId], references: [id])
+  user   User?   @relation(fields: [userId], references: [id])
+}

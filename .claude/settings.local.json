@@ -9,7 +9,12 @@
       "Bash(rm -rf /Users/amandanicaula/crm-engage)",
       "Bash(npm install:*)",
       "Bash(nvm install:*)",
-      "Bash(nvm use:*)"
+      "Bash(nvm use:*)",
+      "Bash(mkdir -p \"/Users/amandanicaula/CRM ENGAGE/src/app/admin/clinics/[clinicId]\")",
+      "Bash(mkdir -p \"/Users/amandanicaula/CRM ENGAGE/src/app/clinica/[clinicSlug]/inbox/[conversationId]\")",
+      "Bash(mkdir -p \"/Users/amandanicaula/CRM ENGAGE/src/app/clinica/[clinicSlug]/crm\")",
+      "Bash(mkdir -p \"/Users/amandanicaula/CRM ENGAGE/src/app/clinica/[clinicSlug]/agenda\")",
+      "Bash(mkdir -p \"/Users/amandanicaula/CRM ENGAGE/src/app/clinica/[clinicSlug]/pacientes/[patientId]\")"
     ]
   }
 }
